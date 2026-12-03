@@ -8,7 +8,7 @@ namespace StarcraftCommand.Services;
 
 internal enum AiVerb { GetTelemetry, ListProfiles, GetStatus, ApplyProfile, SetFanOverride, ClearFanOverride }
 
-internal sealed record AiRequest(AiVerb Verb, Guid? ProfileId = null, FanMode? Mode = null, int? Rpm = null)
+internal sealed record AiRequest(AiVerb Verb, Guid? ProfileId = null, FanMode? Mode = null, int? Rpm = null, string? Client = null)
 {
     public bool IsWrite => Verb >= AiVerb.ApplyProfile;
 }
@@ -22,6 +22,7 @@ internal static class AiProtocol
 {
     public const string PipeName = "StarcraftCommand.Ai";
     public const int MaxRequestBytes = 1024;
+    public const int MaxClientLength = 40;
 
     private static readonly Dictionary<string, (AiVerb Verb, string[] Fields)> Verbs = new()
     {
@@ -80,7 +81,17 @@ internal static class AiProtocol
             foreach (var p in root.EnumerateObject())
             {
                 if (!seen.Add(p.Name)) throw new FormatException($"Duplicate field '{p.Name}'");
-                if (p.Name != "verb" && !spec.Fields.Contains(p.Name)) throw new FormatException($"Unexpected field '{p.Name}'");
+                if (p.Name is not ("verb" or "client") && !spec.Fields.Contains(p.Name)) throw new FormatException($"Unexpected field '{p.Name}'");
+            }
+
+            string? client = null;
+            if (root.TryGetProperty("client", out var clientEl))
+            {
+                // Shown in a notification, so only a short plain name: no control or look-alike characters
+                client = clientEl.ValueKind == JsonValueKind.String ? clientEl.GetString() : null;
+                if (client is null || client.Length is 0 or > MaxClientLength ||
+                    !client.All(c => char.IsAsciiLetterOrDigit(c) || c is ' ' or '.' or '-' or '_' or '(' or ')'))
+                    throw new FormatException($"client must be a plain name of at most {MaxClientLength} characters");
             }
 
             switch (spec.Verb)
@@ -89,7 +100,7 @@ internal static class AiProtocol
                     if (!root.TryGetProperty("profileId", out var idEl) || idEl.ValueKind != JsonValueKind.String ||
                         !Guid.TryParse(idEl.GetString(), out var id))
                         throw new FormatException("profileId must be a profile id from list_profiles");
-                    return new AiRequest(spec.Verb, ProfileId: id);
+                    return new AiRequest(spec.Verb, ProfileId: id, Client: client);
 
                 case AiVerb.SetFanOverride:
                     if (!root.TryGetProperty("mode", out var modeEl) || modeEl.ValueKind != JsonValueKind.String ||
@@ -104,10 +115,10 @@ internal static class AiProtocol
                         rpm = r;
                     }
                     if (mode == FanMode.Fixed && rpm is null) throw new FormatException("mode fixed needs rpm");
-                    return new AiRequest(spec.Verb, Mode: mode, Rpm: rpm);
+                    return new AiRequest(spec.Verb, Mode: mode, Rpm: rpm, Client: client);
 
                 default:
-                    return new AiRequest(spec.Verb);
+                    return new AiRequest(spec.Verb, Client: client);
             }
         }
     }

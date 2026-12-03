@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\StarcraftCommand.csproj" />
+    <ProjectReference Include="..\StarcraftCommand.Mcp\StarcraftCommand.Mcp.csproj" />
   </ItemGroup>
 
 </Project>

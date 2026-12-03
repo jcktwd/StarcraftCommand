@@ -52,6 +52,11 @@ public sealed class AiProtocolTests
     [InlineData("""{"verb":"set_fan_override","mode":"fixed","rpm":"3000"}""")]          // wrong type
     [InlineData("""{"verb":"set_fan_override","mode":"max","rpm":3000}""")]              // rpm without fixed
     [InlineData("""{"verb":"get_status","x":{"y":{"z":1}}}""")]                          // too deep
+    [InlineData("""{"verb":"get_status","client":""}""")]                                // empty client
+    [InlineData("""{"verb":"get_status","client":"Claude\nCode"}""")]                    // control character
+    [InlineData("""{"verb":"get_status","client":"Clаude"}""")]                     // look-alike letter
+    [InlineData("""{"verb":"get_status","client":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""")] // over 40
+    [InlineData("""{"verb":"get_status","client":3}""")]                                 // not a string
     public void Parse_RejectsInvalidRequests(string json) =>
         Assert.Throws<FormatException>(() => AiProtocol.Parse(json));
 
@@ -82,7 +87,7 @@ public sealed class AiProtocolTests
         if (File.Exists($@"\\.\pipe\{AiProtocol.PipeName}")) return;
 
         using var hw = new HardwareService();
-        using var bridge = new AiBridge(hw, _ => { });
+        using var bridge = new AiBridge(hw, (_, _) => { });
         bridge.Start();
 
         using var pipe = new System.IO.Pipes.NamedPipeClientStream(".", AiProtocol.PipeName, System.IO.Pipes.PipeDirection.InOut);
@@ -103,7 +108,7 @@ public sealed class AiProtocolTests
         // Never started, so no EC/SMU is opened
         using var hw = new HardwareService();
         hw.Settings.AllowAiControl = false;
-        var bridge = new AiBridge(hw, _ => throw new InvalidOperationException("must not notify"));
+        var bridge = new AiBridge(hw, (_, _) => throw new InvalidOperationException("must not notify"));
         var id = hw.Settings.Profiles[0].Id;
 
         var reply = JsonDocument.Parse(bridge.Handle($$"""{"verb":"apply_profile","profileId":"{{id}}"}""")).RootElement;
@@ -112,5 +117,71 @@ public sealed class AiProtocolTests
 
         var read = JsonDocument.Parse(bridge.Handle("""{"verb":"list_profiles"}""")).RootElement;
         Assert.True(read.GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Parse_ReadsClientOnAnyVerb()
+    {
+        Assert.Equal("Claude Code", AiProtocol.Parse("""{"verb":"get_status","client":"Claude Code"}""").Client);
+        Assert.Equal("Claude Code", AiProtocol.Parse("""{"verb":"set_fan_override","mode":"max","client":"Claude Code"}""").Client);
+        Assert.Null(AiProtocol.Parse("""{"verb":"get_status"}""").Client);
+    }
+
+    [Fact]
+    public void Handle_NotificationNamesTheClient()
+    {
+        // Never started, so the fan override is only recorded, not sent to the EC
+        using var hw = new HardwareService();
+        hw.Settings.AllowAiControl = true;
+        var shown = new List<(string Title, string Text)>();
+        var bridge = new AiBridge(hw, (title, text) => shown.Add((title, text)));
+
+        Assert.Contains("\"ok\":true", bridge.Handle("""{"verb":"set_fan_override","mode":"max","client":"Claude Code"}"""));
+        Assert.Equal(("Changed by Claude Code", "Fan at full speed."), shown[^1]);
+    }
+
+    [Fact]
+    public void Handle_NotificationWithoutClientSaysAssistant()
+    {
+        using var hw = new HardwareService();
+        hw.Settings.AllowAiControl = true;
+        var shown = new List<(string Title, string Text)>();
+        var bridge = new AiBridge(hw, (title, text) => shown.Add((title, text)));
+
+        bridge.Handle("""{"verb":"clear_fan_override"}""");
+        Assert.Equal("Changed by your AI assistant", shown[^1].Title);
+        Assert.StartsWith("Fan back on the ", shown[^1].Text);
+    }
+
+    [Theory]
+    [InlineData("Claude Code", "claude-code", "Claude Code")]  // title wins
+    [InlineData(null, "claude-code", "Claude Code")]           // known id
+    [InlineData(null, "claude-ai", "Claude Desktop")]
+    [InlineData(null, "my-tool", "my-tool")]                   // unknown id as is
+    [InlineData("Bad‮name\n", null, "Badname")]           // stripped to what the tray app accepts
+    [InlineData(null, "\u0001", null)]                         // nothing left: no name sent
+    [InlineData(null, null, null)]
+    public void Mcp_ClientName(string? title, string? id, string? expected) =>
+        Assert.Equal(expected, Bridge.ClientName(title, id));
+
+    [Fact]
+    public void Mcp_ClientNameFitsTheProtocol()
+    {
+        var name = Bridge.ClientName(new string('x', 100), null)!;
+        Assert.Equal(40, AiProtocol.Parse($$"""{"verb":"get_status","client":"{{name}}"}""").Client!.Length);
+    }
+
+    [Fact]
+    public void Mcp_ReadReply()
+    {
+        Assert.Equal("{\"a\":1}", Bridge.ReadReply(Encoding.UTF8.GetBytes("{\"ok\":true,\"result\":{\"a\":1}}\n")));
+
+        var refused = Assert.Throws<ModelContextProtocol.McpException>(() => Bridge.ReadReply(Encoding.UTF8.GetBytes("{\"ok\":false,\"error\":\"AI control is off\"}\n")));
+        Assert.Equal("AI control is off", refused.Message);
+
+        // Tray app exited mid-request, or sent something unexpected: a clear tool error, not a crash
+        Assert.Contains("without answering", Assert.Throws<ModelContextProtocol.McpException>(() => Bridge.ReadReply([])).Message);
+        Assert.Contains("can't read", Assert.Throws<ModelContextProtocol.McpException>(() => Bridge.ReadReply(Encoding.UTF8.GetBytes("{\"ok\":tr"))).Message);
+        Assert.Contains("can't read", Assert.Throws<ModelContextProtocol.McpException>(() => Bridge.ReadReply(Encoding.UTF8.GetBytes("{\"result\":1}"))).Message);
     }
 }
