@@ -55,7 +55,9 @@ Installing under `C:\Program Files\StarcraftCommand` is strongly recommended bec
 | `set_fan_override` | `auto`, `max`, or `fixed` with 1700–6100 RPM, until the next profile change |
 | `clear_fan_override` | Fan follows the profile again |
 
-The last three only work after you tick **Settings → General → Allow AI control**. It is off by default.
+The last three only work after you tick **Settings → General → Allow AI control**. It is off by default. Each change shows a notification naming the client that made it, such as "Changed by Claude Code".
+
+If the tray app isn't running, the MCP server starts it: through your elevated logon task if you registered one (no prompt), otherwise from the install folder, which shows the Windows admin prompt for you to accept or cancel. It never starts a second copy. The MCP server and the tray app must be from the same install, so reinstall both together.
 
 **Claude Code:**
 
@@ -81,7 +83,7 @@ The tray app runs as Administrator and the MCP server runs as you, so the bridge
 
 - **Local only.** The MCP server speaks stdio and opens no network port. It talks to the tray app over the named pipe `\\.\pipe\StarcraftCommand.Ai`.
 - **Your account only.** The pipe's ACL grants read/write to your user SID alone and denies network logons. The tray app creates it as the first and only instance, and refuses to listen if the name is already taken. The MCP server checks that the pipe is owned by your user SID and won't talk to it otherwise. (.NET's `PipeOptions.CurrentUserOnly` doesn't fit here: on either side of an elevated process it works with the Administrators group instead of your user.)
-- **Fixed, small protocol.** One JSON request per connection, at most 1 KiB, strict UTF-8, a 5-second deadline. Six verbs, no unknown or duplicate fields, profile ids must exist and be visible, fan RPM must be 1700–6100. There is no verb for raw EC or SMU access, power limits, curves or settings. The parser is in [Services/AiProtocol.cs](Services/AiProtocol.cs) and covered by tests.
+- **Fixed, small protocol.** One JSON request per connection, at most 1 KiB, strict UTF-8, a 5-second deadline. Six verbs, no unknown or duplicate fields, an optional client name of at most 40 plain ASCII characters, profile ids must exist and be visible, fan RPM must be 1700–6100. There is no verb for raw EC or SMU access, power limits, curves or settings. The parser is in [Services/AiProtocol.cs](Services/AiProtocol.cs) and covered by tests.
 - **Writes are opt-in, visible and slowed down.** Profile and fan changes need "Allow AI control", are limited to one every 2 seconds, show a Windows notification, and are written to `%ProgramData%\StarcraftCommand\starcraft.log`.
 - **Same code path as the UI.** Every request goes through `HardwareService`, so the existing clamps, the overheat failsafe and the fan hand-back on exit still apply.
 

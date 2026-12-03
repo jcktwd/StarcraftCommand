@@ -19,11 +19,12 @@ internal sealed class AiBridge : IDisposable
     private const long MinWriteIntervalMs = 2_000;
 
     private readonly HardwareService _hw;
-    private readonly Action<string> _notify;
+    private readonly Action<string, string> _notify;
     private readonly CancellationTokenSource _cts = new();
     private long _lastWriteMs = long.MinValue / 2;
 
-    public AiBridge(HardwareService hw, Action<string> notify)
+    /// <param name="notify">Shows a notification: title, then text.</param>
+    public AiBridge(HardwareService hw, Action<string, string> notify)
     {
         _hw = hw;
         _notify = notify;
@@ -117,9 +118,9 @@ internal sealed class AiBridge : IDisposable
                 AiVerb.GetTelemetry => AiProtocol.Ok(Telemetry()),
                 AiVerb.ListProfiles => AiProtocol.Ok(Profiles()),
                 AiVerb.GetStatus => AiProtocol.Ok(Status()),
-                AiVerb.ApplyProfile => ApplyProfile(req.ProfileId!.Value),
-                AiVerb.SetFanOverride => SetFan(new FanSetting { Mode = req.Mode!.Value, FixedRpm = req.Rpm ?? 3000 }),
-                AiVerb.ClearFanOverride => SetFan(null),
+                AiVerb.ApplyProfile => ApplyProfile(req.ProfileId!.Value, req.Client),
+                AiVerb.SetFanOverride => SetFan(new FanSetting { Mode = req.Mode!.Value, FixedRpm = req.Rpm ?? 3000 }, req.Client),
+                AiVerb.ClearFanOverride => SetFan(null, req.Client),
                 _ => AiProtocol.Error("Unsupported verb"),
             };
         }
@@ -189,28 +190,37 @@ internal sealed class AiBridge : IDisposable
         };
     }
 
-    private string ApplyProfile(Guid id)
+    private string ApplyProfile(Guid id, string? client)
     {
         // Only profiles the flyout shows: hidden ones aren't a choice the user offers
         var name = _hw.ReadSettings(s => s.FindProfile(id) is { Visible: true } p ? p.Name : null);
         if (name is null) return AiProtocol.Error("No such profile; use list_profiles");
         _hw.ApplyProfile(id);
-        Report($"AI switched to profile '{name}'");
+        Report(client, $"switched to profile '{name}'", $"Switched to {name}.");
         return AiProtocol.Ok(new { profile = name });
     }
 
-    private string SetFan(FanSetting? fan)
+    private string SetFan(FanSetting? fan, string? client)
     {
         _hw.SetFanOverride(fan);
         var text = fan is null ? "follow profile" : fan.Mode == FanMode.Fixed ? $"fixed {fan.FixedRpm} RPM" : fan.Mode.ToString().ToLowerInvariant();
-        Report($"AI set the fan to {text}");
+        var body = fan?.Mode switch
+        {
+            null => _hw.ReadSettings(s => s.FindProfile(s.ActiveProfileId)?.Name) is { } profile
+                ? $"Fan back on the {profile} profile."
+                : "Fan back on the active profile.",
+            FanMode.Max => "Fan at full speed.",
+            FanMode.Fixed => $"Fan held at {fan!.FixedRpm:N0} RPM.",
+            _ => "Fan under HP's automatic control.",
+        };
+        Report(client, $"set the fan to {text}", body);
         return AiProtocol.Ok(new { fan = text });
     }
 
-    private void Report(string message)
+    private void Report(string? client, string logText, string body)
     {
-        AppLog.Write(message);
-        _notify(message);
+        AppLog.Write(client is null ? $"AI {logText}" : $"AI ({client}) {logText}");
+        _notify($"Changed by {client ?? "your AI assistant"}", body);
     }
 
     // Not disposing _cts: the listener may still be reading its token as it winds down

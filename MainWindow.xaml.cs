@@ -92,7 +92,7 @@ public partial class MainWindow : FluentWindow
         // Running the exe again posts this message so the existing instance shows its flyout
         HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndProc);
 
-        _aiBridge = new AiBridge(hw, message => Dispatcher.BeginInvoke(() => _trayIcon.ShowNotification("Starcraft Command", message)));
+        _aiBridge = new AiBridge(hw, (title, text) => Dispatcher.BeginInvoke(() => _trayIcon.ShowNotification(title, text)));
         _aiBridge.Start();
 
         _hotkeyListener.HotkeyTriggered += () => Dispatcher.Invoke(OnHpKey);
