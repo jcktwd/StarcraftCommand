@@ -1,4 +1,5 @@
 using System.IO;
+using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 using StarcraftCommand.Models;
@@ -75,7 +76,7 @@ public sealed class AiProtocolTests
     }
 
     [Fact]
-    public async Task Bridge_AnswersACurrentUserOnlyClient()
+    public async Task Bridge_PipeIsOwnedByTheUserAndAnswers()
     {
         // The tray app may already own the pipe on a dev machine
         if (File.Exists($@"\\.\pipe\{AiProtocol.PipeName}")) return;
@@ -84,9 +85,11 @@ public sealed class AiProtocolTests
         using var bridge = new AiBridge(hw, _ => { });
         bridge.Start();
 
-        using var pipe = new System.IO.Pipes.NamedPipeClientStream(".", AiProtocol.PipeName, System.IO.Pipes.PipeDirection.InOut,
-            System.IO.Pipes.PipeOptions.CurrentUserOnly);
+        using var pipe = new System.IO.Pipes.NamedPipeClientStream(".", AiProtocol.PipeName, System.IO.Pipes.PipeDirection.InOut);
         await pipe.ConnectAsync(5000);
+        // The MCP client refuses the pipe unless this holds, whether the test runs elevated (CI) or not
+        Assert.Equal(System.Security.Principal.WindowsIdentity.GetCurrent().User,
+            pipe.GetAccessControl().GetOwner(typeof(System.Security.Principal.SecurityIdentifier)));
         await pipe.WriteAsync(Encoding.UTF8.GetBytes("{\"verb\":\"get_status\"}\n"));
         using var reader = new StreamReader(pipe);
         var reply = JsonDocument.Parse(await reader.ReadLineAsync() ?? "").RootElement;

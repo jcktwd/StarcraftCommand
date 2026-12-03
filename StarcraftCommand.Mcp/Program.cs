@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO.Pipes;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -65,8 +66,9 @@ internal static class Bridge
     /// <summary>One request per connection. Errors from the tray app come back as MCP tool errors.</summary>
     public static async Task<string> Send(JsonObject request, CancellationToken ct)
     {
-        // CurrentUserOnly: refuse a pipe owned by anyone but this user
-        using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        // Not PipeOptions.CurrentUserOnly: it compares against this token's default owner, which is the
+        // Administrators group when the client itself runs elevated. The user's SID is what the tray app sets.
+        using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         try
@@ -77,6 +79,7 @@ internal static class Bridge
         {
             throw new McpException("Starcraft Command is not running, or is too old to have the AI bridge.");
         }
+        if (!IsOwnedByCurrentUser(pipe)) throw new McpException("The Starcraft Command pipe is owned by another account; refusing to use it.");
 
         await pipe.WriteAsync(Encoding.UTF8.GetBytes(request.ToJsonString() + "\n"), timeout.Token);
         await pipe.FlushAsync(timeout.Token);
@@ -96,4 +99,8 @@ internal static class Bridge
         if (!root.GetProperty("ok").GetBoolean()) throw new McpException(root.GetProperty("error").GetString() ?? "Request refused");
         return root.GetProperty("result").GetRawText();
     }
+
+    private static bool IsOwnedByCurrentUser(NamedPipeClientStream pipe) =>
+        pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) is SecurityIdentifier owner &&
+        owner == WindowsIdentity.GetCurrent().User;
 }
