@@ -18,6 +18,8 @@ public class NativeTrayIcon : IDisposable
     private const int NIF_MESSAGE = 0x00000001;
     private const int NIF_ICON = 0x00000002;
     private const int NIF_TIP = 0x00000004;
+    private const int NIF_INFO = 0x00000010;
+    private const int NIIF_INFO = 0x00000001;
 
     private const int WM_LBUTTONUP = 0x0202;
     private const int WM_RBUTTONUP = 0x0205;
@@ -38,6 +40,16 @@ public class NativeTrayIcon : IDisposable
         public IntPtr hIcon;
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
         public string szTip;
+        public int dwState;
+        public int dwStateMask;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
+        public string szInfo;
+        public int uTimeoutOrVersion;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
+        public string szInfoTitle;
+        public int dwInfoFlags;
+        public Guid guidItem;
+        public IntPtr hBalloonIcon;
     }
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -133,6 +145,25 @@ public class NativeTrayIcon : IDisposable
             uID = 1,
             uFlags = NIF_TIP,
             szTip = tooltip.Length > 127 ? tooltip[..127] : tooltip
+        };
+
+        Shell_NotifyIcon(NIM_MODIFY, ref data);
+    }
+
+    /// <summary>Shows a Windows notification from the tray icon.</summary>
+    public void ShowNotification(string title, string text)
+    {
+        if (!_isRegistered) return;
+
+        var data = new NOTIFYICONDATA
+        {
+            cbSize = Marshal.SizeOf<NOTIFYICONDATA>(),
+            hWnd = _hwnd,
+            uID = 1,
+            uFlags = NIF_INFO,
+            szInfoTitle = title.Length > 63 ? title[..63] : title,
+            szInfo = text.Length > 255 ? text[..255] : text,
+            dwInfoFlags = NIIF_INFO,
         };
 
         Shell_NotifyIcon(NIM_MODIFY, ref data);

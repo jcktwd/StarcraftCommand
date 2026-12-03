@@ -30,6 +30,7 @@ Lightweight Windows tray flyout for thermal, power, CPU, and fan control on the 
 ```powershell
 # Build & test (non-elevated)
 dotnet build StarcraftCommand.csproj -c Release
+dotnet build StarcraftCommand.Mcp/StarcraftCommand.Mcp.csproj -c Release
 dotnet test StarcraftCommand.Tests/StarcraftCommand.Tests.csproj -c Release
 
 # Install to C:\Program Files\StarcraftCommand (run from an elevated PowerShell; add -SkipBuild if already built above)
@@ -40,6 +41,51 @@ dotnet test StarcraftCommand.Tests/StarcraftCommand.Tests.csproj -c Release
 ```
 
 Installing under `C:\Program Files\StarcraftCommand` is strongly recommended because `StarcraftCommand.exe` runs elevated (`requireAdministrator`); keeping the binary in an admin-writable directory prevents unprivileged processes from tampering with it.
+
+## AI assistants (MCP)
+
+`StarcraftCommand.Mcp.exe` is a small [Model Context Protocol](https://modelcontextprotocol.io) server, so Claude or another MCP client can read the laptop's temperatures and switch profiles. `install.ps1` puts it in `C:\Program Files\StarcraftCommand\Mcp\`. The tray app has to be running.
+
+| Tool | What it does |
+|---|---|
+| `get_telemetry` | CPU temperature, fan RPM, package power, SMU limits, skin temperature, AC or battery, active profile |
+| `list_profiles` | The profiles shown in the flyout, with ids |
+| `get_status` | Whether AI control is allowed, EC/SMU errors, the allowed fan range |
+| `apply_profile` | Switch to a profile from `list_profiles` |
+| `set_fan_override` | `auto`, `max`, or `fixed` with 1700–6100 RPM, until the next profile change |
+| `clear_fan_override` | Fan follows the profile again |
+
+The last three only work after you tick **Settings → General → Allow AI control**. It is off by default.
+
+**Claude Code:**
+
+```powershell
+claude mcp add starcraft -- "C:\Program Files\StarcraftCommand\Mcp\StarcraftCommand.Mcp.exe"
+```
+
+**Claude Desktop** (`%APPDATA%\Claude\claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "starcraft": {
+      "command": "C:\\Program Files\\StarcraftCommand\\Mcp\\StarcraftCommand.Mcp.exe"
+    }
+  }
+}
+```
+
+### Security model
+
+The tray app runs as Administrator and the MCP server runs as you, so the bridge between them is built so that an MCP client can do no more than you can already do from the flyout.
+
+- **Local only.** The MCP server speaks stdio and opens no network port. It talks to the tray app over the named pipe `\\.\pipe\StarcraftCommand.Ai`.
+- **Your account only.** The pipe's ACL grants read/write to your user SID alone and denies network logons. The tray app creates it as the first and only instance, and refuses to listen if the name is already taken. The MCP server connects with `PipeOptions.CurrentUserOnly`, so it won't talk to a pipe owned by another account. (`CurrentUserOnly` can't be used on the elevated side: there it would hand the pipe to the Administrators group, which your normal token can't use.)
+- **Fixed, small protocol.** One JSON request per connection, at most 1 KiB, strict UTF-8, a 5-second deadline. Six verbs, no unknown or duplicate fields, profile ids must exist and be visible, fan RPM must be 1700–6100. There is no verb for raw EC or SMU access, power limits, curves or settings. The parser is in [Services/AiProtocol.cs](Services/AiProtocol.cs) and covered by tests.
+- **Writes are opt-in, visible and slowed down.** Profile and fan changes need "Allow AI control", are limited to one every 2 seconds, show a Windows notification, and are written to `%ProgramData%\StarcraftCommand\starcraft.log`.
+- **Same code path as the UI.** Every request goes through `HardwareService`, so the existing clamps, the overheat failsafe and the fan hand-back on exit still apply.
+
+Known limit: if the tray app isn't running, another program running as you could create the pipe first and answer the MCP server with fake readings. It gains nothing it couldn't already do as you, and the tray app logs that it couldn't start the bridge.
 
 ## Security & Transparency Notes
 

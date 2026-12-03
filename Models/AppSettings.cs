@@ -27,6 +27,9 @@ public sealed class AppSettings
     /// <summary>Profile to switch to when AC is plugged in or removed (off by default).</summary>
     public PowerSourceSwitching AutoSwitch { get; set; } = new();
 
+    /// <summary>Lets the local MCP bridge switch profiles and set the fan override (reads are always allowed).</summary>
+    public bool AllowAiControl { get; set; }
+
     public Profile ActiveProfile => Profiles.FirstOrDefault(p => p.Id == ActiveProfileId) ?? Profiles[0];
     public Profile? FindProfile(Guid id) => Profiles.FirstOrDefault(p => p.Id == id);
     public FanCurve? FindCurve(Guid? id) => FanCurves.FirstOrDefault(c => c.Id == id);

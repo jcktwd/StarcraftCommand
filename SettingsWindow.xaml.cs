@@ -92,6 +92,7 @@ public partial class SettingsWindow : FluentWindow
         SwitcherDelaySlider.Value = hw.Settings.SwitcherDelayMs;
         TxtSwitcherDelay.Text = $"{hw.Settings.SwitcherDelayMs / 1000.0:0.00} s";
         LoadStartupState();
+        AiControlCheck.IsChecked = hw.ReadSettings(s => s.AllowAiControl);
         _loading = false;
 
         RefreshProfileList(hw.Settings.ActiveProfileId);
@@ -733,6 +734,14 @@ public partial class SettingsWindow : FluentWindow
             StartupCheck.IsEnabled = false;
             StartupNote.Text = $"Could not query startup task: {ex.Message}";
         }
+    }
+
+    private void AiControlCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var allow = AiControlCheck.IsChecked == true;
+        _hw.UpdateSettings(s => s.AllowAiControl = allow);
+        AppLog.Write($"AI control {(allow ? "allowed" : "turned off")}");
     }
 
     private void StartupCheck_Click(object sender, RoutedEventArgs e)

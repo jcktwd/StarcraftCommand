@@ -300,6 +300,11 @@
                                     VerticalAlignment="Center" ValueChanged="SwitcherDelay_Changed" />
                             <TextBlock x:Name="TxtSwitcherDelay" Grid.Column="1" TextAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
+
+                        <TextBlock Text="AI assistants (MCP)" Style="{StaticResource Heading}" />
+                        <CheckBox x:Name="AiControlCheck" Content="Allow AI control" Click="AiControlCheck_Click" />
+                        <TextBlock Style="{StaticResource Note}"
+                                   Text="Assistants connected through StarcraftCommand.Mcp can always read temperatures, fan speed and your profiles. With this on they can also switch to a visible profile and set the fan override. Every change shows a notification and is logged." />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

@@ -18,5 +18,7 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Build (Release)
         run: dotnet build StarcraftCommand.csproj -c Release
+      - name: Build MCP server (Release)
+        run: dotnet build StarcraftCommand.Mcp/StarcraftCommand.Mcp.csproj -c Release
       - name: Run unit tests
         run: dotnet test StarcraftCommand.Tests/StarcraftCommand.Tests.csproj -c Release
