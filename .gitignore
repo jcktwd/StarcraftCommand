@@ -1,0 +1,25 @@
+# .NET / Visual Studio / Rider
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+TestResults/
+
+# Build & publish outputs
+publish/
+artifacts/
+*.log
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Local output of tools/ scripts (ACPI dumps are HP firmware; never commit)
+tools/acpi/
+tools/logs/

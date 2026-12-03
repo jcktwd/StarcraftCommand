@@ -1,0 +1,189 @@
+<ui:FluentWindow x:Class="StarcraftCommand.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="Starcraft Command"
+        Width="380"
+        SizeToContent="Height"
+        WindowStartupLocation="Manual"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowBackdropType="Mica"
+        ExtendsContentIntoTitleBar="True">
+
+    <ui:FluentWindow.Resources>
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+        </Style>
+        <Style x:Key="SectionHeader" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+            <Setter Property="Margin" Value="2,12,0,6" />
+        </Style>
+        <Style x:Key="Tile" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="Margin" Value="2" />
+        </Style>
+        <Style x:Key="TileValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,1,0,0" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style x:Key="Spark" TargetType="Polyline">
+            <Setter Property="Stroke" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+            <Setter Property="StrokeLineJoin" Value="Round" />
+        </Style>
+        <Style x:Key="ChoiceButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="Appearance" Value="Secondary" />
+        </Style>
+    </ui:FluentWindow.Resources>
+
+    <Grid>
+        <Grid.ContextMenu>
+            <!-- Built in code each time it opens, so it always matches the profile list -->
+            <ContextMenu x:Name="TrayMenu" />
+        </Grid.ContextMenu>
+
+        <Border BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1" CornerRadius="8" Padding="14">
+            <StackPanel>
+                <!-- Header -->
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Image Source="pack://application:,,,/Assets/app.png" Width="26" Height="26" Margin="0,0,10,0" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Starcraft Command" FontWeight="SemiBold" FontSize="15" />
+                        <TextBlock x:Name="TxtSubtitle" Text="AMD Renoir · HP board 876E" FontSize="11"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                        <ui:Button Icon="{ui:SymbolIcon Settings24}" Appearance="Secondary" Padding="6,4" Margin="0,0,4,0"
+                                   ToolTip="Settings" Click="SettingsButton_Click" />
+                        <ui:Button x:Name="PinButton" Icon="{ui:SymbolIcon Pin20}" Appearance="Secondary" Padding="6,4" Margin="0,0,4,0"
+                                   ToolTip="Keep open" Click="PinButton_Click" />
+                        <ui:Button Icon="{ui:SymbolIcon Dismiss20}" Appearance="Secondary" Padding="6,4"
+                                   ToolTip="Close" Click="CloseButton_Click" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Live telemetry -->
+                <UniformGrid Columns="4">
+                    <Border Style="{StaticResource Tile}" ToolTip="Processor temperature">
+                        <StackPanel>
+                            <TextBlock Text="CPU" Style="{StaticResource Caption}" />
+                            <TextBlock x:Name="TxtCpu" Text="–" Style="{StaticResource TileValue}" />
+                            <Canvas x:Name="CanvasCpu" Height="18" Margin="0,4,0,0" ClipToBounds="True">
+                                <Polyline x:Name="SparkCpu" Style="{StaticResource Spark}" />
+                            </Canvas>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Tile}" ToolTip="Fan speed. While this app drives the fan, it shows the speed being aimed for (SET).">
+                        <StackPanel>
+                            <TextBlock x:Name="TxtFanCaption" Text="FAN" Style="{StaticResource Caption}" />
+                            <TextBlock x:Name="TxtFan" Text="–" Style="{StaticResource TileValue}" />
+                            <Canvas x:Name="CanvasFan" Height="18" Margin="0,4,0,0" ClipToBounds="True">
+                                <Polyline x:Name="SparkFan" Style="{StaticResource Spark}" />
+                            </Canvas>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Tile}" ToolTip="Power the processor is using right now">
+                        <StackPanel>
+                            <TextBlock Text="POWER" Style="{StaticResource Caption}" />
+                            <TextBlock x:Name="TxtPower" Text="–" Style="{StaticResource TileValue}" />
+                            <Canvas x:Name="CanvasPower" Height="18" Margin="0,4,0,0" ClipToBounds="True">
+                                <Polyline x:Name="SparkPower" Style="{StaticResource Spark}" />
+                            </Canvas>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Tile}" ToolTip="Estimated surface temperature. HP modes slow the processor to keep it under a limit.">
+                        <StackPanel>
+                            <TextBlock Text="SURFACE" Style="{StaticResource Caption}" />
+                            <TextBlock x:Name="TxtSkin" Text="–" Style="{StaticResource TileValue}" />
+                            <Canvas x:Name="CanvasSkin" Height="18" Margin="0,4,0,0" ClipToBounds="True">
+                                <Polyline x:Name="SparkSkin" Style="{StaticResource Spark}" />
+                            </Canvas>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <!-- Everything below keeps a fixed height whatever text it shows: the flyout is anchored to the
+                     bottom of the screen, so any change in height would move its top edge -->
+
+                <!-- Profiles. The switcher's instructions replace the title on the same single line -->
+                <TextBlock x:Name="ProfileHeader" Text="PROFILE" Style="{StaticResource SectionHeader}"
+                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                <UniformGrid x:Name="ProfileGrid" Columns="3" />
+                <!-- Switcher countdown: fills while the highlighted profile waits to be applied. Hidden, not
+                     collapsed, so its space is always kept -->
+                <ProgressBar x:Name="SwitchProgress" Height="3" Margin="2,4,2,0" Minimum="0" Maximum="100" Visibility="Hidden" />
+
+                <Border Style="{StaticResource Tile}" Margin="2,4,2,0" Padding="10,8">
+                    <StackPanel>
+                        <!-- Two lines exactly; the full text is in the tooltip -->
+                        <TextBlock x:Name="TxtProfileSummary" FontSize="12" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                   LineStackingStrategy="BlockLineHeight" LineHeight="16" Height="32"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="TxtEnforced" FontSize="11" Margin="0,4,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Fan -->
+                <TextBlock Text="FAN" Style="{StaticResource SectionHeader}" />
+                <!-- Anything but "Profile" is a temporary override, cleared by the next profile change -->
+                <UniformGrid x:Name="FanGrid" Columns="4">
+                    <ui:Button Content="Profile" Tag="Profile" Style="{StaticResource ChoiceButton}" Click="FanMode_Click" ToolTip="Use the active profile's fan setting" />
+                    <ui:Button Content="Auto" Tag="Auto" Style="{StaticResource ChoiceButton}" Click="FanMode_Click" ToolTip="Let the laptop run the fan, as HP intended" />
+                    <ui:Button Content="Fixed" Tag="Fixed" Style="{StaticResource ChoiceButton}" Click="FanMode_Click" ToolTip="Hold the speed set below" />
+                    <ui:Button Content="Max" Tag="Max" Style="{StaticResource ChoiceButton}" Click="FanMode_Click" ToolTip="Full speed" />
+                </UniformGrid>
+                <!-- Always shown so the layout doesn't move; only usable in Fixed -->
+                <Grid x:Name="FixedPanel" Margin="4,8,4,0" ToolTip="Speed for Fixed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="72" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="FixedSlider" Minimum="1700" Maximum="6100" TickFrequency="100" IsSnapToTickEnabled="True"
+                            VerticalAlignment="Center" ValueChanged="FixedSlider_ValueChanged" />
+                    <TextBlock x:Name="TxtFixed" Grid.Column="1" TextAlignment="Right" VerticalAlignment="Center" FontSize="12" />
+                </Grid>
+                <TextBlock x:Name="TxtFanStatus" Margin="4,6,0,0" FontSize="11" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                           LineStackingStrategy="BlockLineHeight" LineHeight="15" Height="30"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+
+                <!-- Status bar: the single most important notice (errors, Reapply, hints, auto-switch), in a fixed
+                     height so notices coming and going don't resize the flyout -->
+                <Border x:Name="StatusBar" Margin="0,10,0,0" Padding="8,4" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                    <Grid Height="32">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon x:Name="FooterIcon" Symbol="KeyboardLayoutFloat24" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="TxtFooter" Grid.Column="1" FontSize="11" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                   LineStackingStrategy="BlockLineHeight" LineHeight="15" MaxHeight="30" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <ui:Button x:Name="FooterAction" Grid.Column="2" Content="Reapply" Padding="8,3" Margin="8,0,0,0"
+                                   VerticalAlignment="Center" Visibility="Collapsed" Click="ReapplyButton_Click" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Border>
+    </Grid>
+</ui:FluentWindow>

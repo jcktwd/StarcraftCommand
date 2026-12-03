@@ -1,0 +1,22 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build (Release)
+        run: dotnet build StarcraftCommand.csproj -c Release
+      - name: Run unit tests
+        run: dotnet test StarcraftCommand.Tests/StarcraftCommand.Tests.csproj -c Release
