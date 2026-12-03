@@ -35,6 +35,7 @@ public partial class MainWindow : FluentWindow
     private readonly HardwareService _hw;
     private readonly HotkeyListener _hotkeyListener = new();
     private readonly NativeTrayIcon _trayIcon;
+    private readonly AiBridge _aiBridge;
     private readonly Dictionary<Guid, Button> _profileButtons = [];
     private readonly Queue<double?> _cpuHistory = new(), _fanHistory = new(), _powerHistory = new(), _skinHistory = new();
     private readonly DispatcherTimer _fixedDebounce = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -90,6 +91,9 @@ public partial class MainWindow : FluentWindow
 
         // Running the exe again posts this message so the existing instance shows its flyout
         HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndProc);
+
+        _aiBridge = new AiBridge(hw, message => Dispatcher.BeginInvoke(() => _trayIcon.ShowNotification("Starcraft Command", message)));
+        _aiBridge.Start();
 
         _hotkeyListener.HotkeyTriggered += () => Dispatcher.Invoke(OnHpKey);
         _hotkeyListener.Start();
@@ -616,6 +620,7 @@ public partial class MainWindow : FluentWindow
 
     private void Exit()
     {
+        _aiBridge.Dispose();
         _trayIcon.Dispose();
         _hotkeyListener.Dispose();
         _keyHook?.Dispose();
